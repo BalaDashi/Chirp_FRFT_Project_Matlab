@@ -1,0 +1,37 @@
+# MATLAB
+*.asv          # MATLAB自动保存文件
+*.m~           # MATLAB备份文件
+*.mlx          # MATLAB Live Script (可选)
+slprj/         # Simulink项目
+*.slxc         # Simulink缓存
+codegen/       # 代码生成文件夹
+
+# 结果和输出文件
+results/*.png
+results/*.jpg
+results/*.fig
+results/*.mat
+
+# 备份文件夹
+backup_*/
+
+# 操作系统
+.DS_Store      # macOS
+Thumbs.db      # Windows
+desktop.ini    # Windows
+
+# IDE
+.vscode/
+.idea/
+*.swp          # Vim
+*.swo          # Vim
+
+# 临时文件
+*.tmp
+*.temp
+*.log
+
+# 大型数据文件
+*.mat          # MATLAB数据文件 (如果很大)
+*.h5           # HDF5文件
+*.nc           # NetCDF文件

@@ -1,0 +1,158 @@
+function animate_phi_NS(f_2d, a_opt1, a_opt2, varargin)
+    % 动画展示NSFRFT在不同phi下的稀疏度变化，支持交互查看
+    % 输入:
+    %   f_2d, a_opt1, a_opt2 - 信号和FRFT参数
+    %   varargin - 可选: 'Metric', 'gini'/'l1l2'/'topk' (默认'topk')
+    %
+    %   交互功能：动画结束后，在右图点击任意位置，左图会显示对应的FRFT结果
+    %   注意: NSFRFT有phi参数，SFRFT没有phi参数
+    
+    % 解析参数
+    p = inputParser;
+    addParameter(p, 'Metric', 'topk', @(x) ismember(x, {'gini', 'l1l2', 'topk'}));
+    parse(p, varargin{:});
+    metric = p.Results.Metric;
+    
+    phi_min = 0;
+    phi_max = 179;
+    phi_test = linspace(phi_min, phi_max, 180);
+    metric_test = zeros(size(phi_test));
+    
+    % 预计算所有FRFT结果（用于交互）
+    F_NS_all = cell(size(phi_test));
+    
+    % 根据指标类型设置标签
+    switch metric
+        case 'gini'
+            ylabel_str = '基尼系数 G';
+            title_str = '基尼系数随phi变化曲线';
+        case 'l1l2'
+            ylabel_str = 'L1/L2稀疏度';
+            title_str = 'L1/L2稀疏度随phi变化曲线';
+        case 'topk'
+            ylabel_str = 'Top-K能量占比';
+            title_str = 'Top-K能量占比随phi变化曲线';
+    end
+    
+    % 动画初始化
+    fig = figure('Position', [100, 100, 1000, 400], 'Name', '参数检索动画');
+    
+    % 子图1：FRFT结果图像
+    subplot(1, 2, 1);
+    h_img = imagesc(zeros(size(f_2d)));
+    axis image; colormap hot;
+    axis off; box off;
+    set(gca, 'LooseInset', [0 0 0 0]);
+    title('当前phi对应的nsFRFT2D结果', 'FontSize', 12);
+    
+    % 子图2：评价指标曲线
+    subplot(1, 2, 2);
+    h_plot = plot(phi_test, metric_test, 'b-', 'LineWidth', 1.5);
+    xlabel('旋转角度 phi (°)');
+    ylabel(ylabel_str);
+    xlim([phi_min, phi_max]);
+    grid on;
+    title(title_str, 'FontSize', 12);
+    hold on;
+    h_point = plot(phi_test(1), 0, 'ro', 'MarkerSize', 8, 'MarkerFaceColor', 'r');
+    
+    fprintf('开始动画演示 (%s)...\n', ylabel_str);
+    for i = 1:length(phi_test)
+        phi_temp = phi_test(i);
+        F_NS_test = nsFRFT2D(f_2d, a_opt1, a_opt2, phi_temp);
+        F_NS_all{i} = F_NS_test;  % 保存结果
+        metric_test(i) = compute_metric(abs(F_NS_test), metric);
+        
+        % 更新图像
+        set(h_img, 'CData', abs(F_NS_test));
+        subplot(1, 2, 1);
+        title(sprintf('phi = %.1f°\n%s = %.4f', phi_temp, strrep(ylabel_str, ' ', ''), metric_test(i)), 'FontSize', 11);
+        
+        % 更新曲线
+        set(h_plot, 'YData', metric_test);
+        set(h_point, 'XData', phi_temp, 'YData', metric_test(i));
+        
+        pause(0.05);
+        drawnow;
+    end
+    
+    % 根据指标类型找最优值（l1l2最小，其他最大）
+    if strcmp(metric, 'l1l2')
+        [opt_val, opt_idx] = min(metric_test);  % L1/L2取最小
+        opt_str = '最小值';
+    else
+        [opt_val, opt_idx] = max(metric_test);  % 其他取最大
+        opt_str = '最大值';
+    end
+    fprintf('动画演示完成，最优phi: %.2f°, %s %s=%.4f\n', phi_test(opt_idx), opt_str, ylabel_str, opt_val);
+    
+    % 交互模式循环
+    while true
+        fprintf('\n=== 交互模式 ===\n');
+        fprintf('在右图点击任意位置，左图将显示对应的FRFT结果\n');
+        fprintf('按 Enter 键退出交互模式，按 r 键重新进入交互模式\n\n');
+        
+        % 设置点击回调
+        set(fig, 'WindowButtonDownFcn', @(src, event) onClick(src, event, phi_test, metric_test, F_NS_all, h_img, h_point, ylabel_str));
+        
+        % 等待用户输入
+        user_input = input('按 Enter 退出，或输入 r 重新进入交互模式: ', 's');
+        
+        if strcmpi(user_input, 'r')
+            % 重新进入交互模式，继续循环
+            continue;
+        else
+            % 退出交互模式
+            break;
+        end
+    end
+    
+    hold off;
+    set(fig, 'WindowButtonDownFcn', '');  % 清除回调
+    fprintf('交互模式结束\n');
+end
+
+function onClick(fig, ~, phi_test, metric_test, F_NS_all, h_img, h_point, ylabel_str)
+    % 获取当前点击位置
+    current_ax = gca;
+    subplot(1, 2, 2);  % 确保在右图
+    click_ax = gca;
+    if current_ax ~= click_ax
+        return;  % 如果不是在右图点击，忽略
+    end
+    
+    cp = get(click_ax, 'CurrentPoint');
+    x_click = cp(1, 1);
+    
+    % 找到最近的phi值
+    [~, idx] = min(abs(phi_test - x_click));
+    idx = max(1, min(idx, length(phi_test)));  % 确保索引在范围内
+    
+    phi_selected = phi_test(idx);
+    metric_val = metric_test(idx);
+    F_selected = F_NS_all{idx};
+    
+    % 更新左图
+    subplot(1, 2, 1);
+    set(h_img, 'CData', abs(F_selected));
+    title(sprintf('phi = %.1f°\n%s = %.4f', phi_selected, strrep(ylabel_str, ' ', ''), metric_val), 'FontSize', 11);
+    
+    % 更新红点位置
+    subplot(1, 2, 2);
+    set(h_point, 'XData', phi_selected, 'YData', metric_val);
+    
+    drawnow;
+    fprintf('选中 phi = %.1f°, %s = %.4f\n', phi_selected, ylabel_str, metric_val);
+end
+
+function value = compute_metric(F_abs, metric)
+    % 根据指标类型计算评价指标
+    switch metric
+        case 'gini'
+            value = gini_coefficient(F_abs);
+        case 'l1l2'
+            value = l1_l2_sparsity(F_abs);
+        case 'topk'
+            value = topk_energy_ratio(F_abs);
+    end
+end

@@ -105,7 +105,7 @@ end
 %% 9. 可选：SFRFT, NSFRFT参数动画
 % animate_a1_S(f_2d, a_opt1, a_opt2, 'Metric', 'topk');
 % animate_a2_S(f_2d, a_opt1, a_opt2, 'Metric', 'topk');
-% animate_phi_NS(f_2d, 3.1, 3.1, 'Metric', 'topk');
-% animate_phi_NS(f_2d, a_opt1, a_opt2, 'Metric', 'topk');
+% animate_phi_NS(f_2d, 3.1, 3.1, 'Metric', 'l1l2'); % a1、a2参数极度敏感，难以通过任意值找到规律
+% animate_phi_NS(f_2d, a_opt1, a_opt2, 'Metric', 'l1l2');
 % animate_a1_NS(f_2d, a_opt1, a_opt2, phi_est, 'Metric', 'topk');
 % animate_a2_NS(f_2d, a_opt1, a_opt2, phi_est, 'Metric', 'topk');
